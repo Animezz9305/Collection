@@ -1,0 +1,21 @@
+# --- For-Bot-Working --------- #
+# pyrofork = maintained Pyrogram fork (same `import pyrogram`), needed for <blockquote expandable>.
+# Do NOT also install `pyrogram` - both use the same module name and conflict.
+pyrofork
+TgCrypto
+pyromod==1.5
+
+# --- For-Database ------------ #
+pymongo 
+dnspython 
+motor  # Async driver for MongoDB
+
+# --- For-Web-Response ------- #
+aiohttp 
+
+# --- Shortener / Premium ------ #
+cryptography
+qrcode[pil]
+
+# --- .env support ------------- #
+python-dotenv
