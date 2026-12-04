@@ -39,7 +39,7 @@ CHANNEL_ID = CHANNEL_IDS[0]   # primary DB channel (backward compatible)
 OWNER_ID = int(os.environ.get("OWNER_ID", "8710959128"))
 
 #SUPPORT_GROUP: This is used for normal users for getting help if they don't understand how to use the bot --⚠ OPTIONAL--
-SUPPORT_GROUP = os.environ.get("SUPPORT_GROUP", "https://t.me/Donghuas_Discussion")
+SUPPORT_GROUP = os.environ.get("SUPPORT_GROUP", "https://t.me/Ecchi_Collection")
 
 #Force-sub invite links: every link shown to a user is created fresh and is revoked after this many seconds (default 300 = 5 min)
 FSUB_LINK_TTL = int(os.environ.get("FSUB_LINK_TTL", "300"))
