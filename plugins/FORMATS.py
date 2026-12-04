@@ -10,7 +10,7 @@ autodel_cmd_pic = "https://telegra.ph/file/a64533814021b40057ccd.jpg"
 START_MSG = """<b>⚡️ Hᴇʏ {mention} ○
 
 <blockquote expandable> ɪ ᴀᴍ ʟᴀᴛᴇꜱᴛ ᴀᴅᴠᴀɴᴄᴇ ꜰɪʟᴇ ꜱᴛᴏʀᴇ ʙᴏᴛ.
-ᴏɴʟʏ ғᴏʀ ᴜsᴇ ʜɪɴᴅɪ sᴜʙ ᴅᴏɴɢʜᴜᴀ.</blockquote></b>"""
+ᴏɴʟʏ ғᴏʀ ᴜsᴇ ᴇᴄᴄʜɪ ᴄᴏʟʟᴇᴄᴛɪᴏɴ.</blockquote></b>"""
 #Force sub message 
 FORCE_MSG = """<b><blockquote>›› Hᴇʏ {mention} ×</blockquote>
       ʏᴏᴜʀ ғɪʟᴇ ɪs ʀᴇᴀᴅʏ ‼️ ʟᴏᴏᴋs ʟɪᴋᴇ ʏᴏᴜ ʜᴀᴠᴇɴ'ᴛ ᴊᴏɪɴ ᴛᴏ ᴏᴜʀ ᴄʜᴀɴɴᴇʟs ʏᴇᴛ, ᴊᴏɪɴ ɴᴏᴡ ᴛᴏ ɢᴇᴛ ʏᴏᴜʀ ғɪʟᴇs.</b>"""
@@ -55,7 +55,7 @@ HELP_TEXT = """<b>⁉️ Hᴇʟʟᴏ {mention} ~
 <b><i>◈ Sᴛɪʟʟ ʜᴀᴠᴇ ᴅᴏᴜʙᴛs, ᴄᴏɴᴛᴀᴄᴛ ʙᴇʟᴏᴡ ᴘᴇʀsᴏɴs/ɢʀᴏᴜᴘ ᴀs ᴘᴇʀ ʏᴏᴜʀ ɴᴇᴇᴅ !</i></b>"""
 
 ABOUT_TXT = """<b>🤖 ᴍʏ ɴᴀᴍᴇ: {botname}
-<blockquote expandable>›› ᴏᴡɴᴇʀ: <a href='tg://openmessage?user_id=8710959128'>Hᴜᴀɴɢ.</a></blockquote>"""
+<blockquote expandable>›› ᴏᴡɴᴇʀ: <a href='tg://openmessage?user_id=8622333098'>Eᴄᴄʜɪ.</a></blockquote>"""
 
 SETTING_TXT = """<b>⚙️ Cᴏɴғɪɢᴜʀᴀᴛɪᴏɴs</b>
 <blockquote expandable>◈ ᴛᴏᴛᴀʟ ғᴏʀᴄᴇ sᴜʙ ᴄʜᴀɴɴᴇʟ:  <b>{total_fsub}</b>
