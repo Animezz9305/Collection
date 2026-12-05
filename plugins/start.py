@@ -57,8 +57,7 @@ async def start_command(client: Client, message: Message):
         reply_markup = InlineKeyboardMarkup(
     [
         [
-            InlineKeyboardButton("💦 Channel", url="https://t.me/Ecchi_Collection"),
-            InlineKeyboardButton("🥵 Group", url="https://t.me/Ecchisupport")
+            InlineKeyboardButton("💦 Channel", url="https://t.me/Ecchi_Collection")
         ]
     ]
 )
