@@ -137,11 +137,12 @@ async def get_message_ref(client, message):
     """Returns (channel_id, msg_id) if the forwarded message / post link belongs to one of
     the DB channels, else (None, 0)."""
     channels = getattr(client, "db_channels", None) or {client.db_channel.id: client.db_channel}
-    if message.forward_from_chat:
-        if message.forward_from_chat.id in channels:
-            return message.forward_from_chat.id, message.forward_from_message_id
-        return None, 0
-    elif message.forward_sender_name:
+    origin = getattr(message, "forward_origin", None)
+    if origin:
+        # Channel post forwarded: origin has .chat and .message_id
+        chat = getattr(origin, "chat", None) or getattr(origin, "sender_chat", None)
+        if chat and chat.id in channels:
+            return chat.id, getattr(origin, "message_id", 0)
         return None, 0
     elif message.text:
         pattern = r"https://t.me/(?:c/)?(.*)/(\d+)"
