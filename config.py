@@ -36,7 +36,7 @@ if not CHANNEL_IDS:
 CHANNEL_ID = CHANNEL_IDS[0]   # primary DB channel (backward compatible)
 
 #OWNER ID --⚠️ REQUIRED--
-OWNER_ID = int(os.environ.get("OWNER_ID", "8710959128"))
+OWNER_ID = int(os.environ.get("OWNER_ID", "8622333098"))
 
 #SUPPORT_GROUP: This is used for normal users for getting help if they don't understand how to use the bot --⚠ OPTIONAL--
 SUPPORT_GROUP = os.environ.get("SUPPORT_GROUP", "https://t.me/Ecchi_Collection")
