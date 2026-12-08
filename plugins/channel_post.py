@@ -15,7 +15,7 @@ async def _not_in_link_flow(_, __, message):
     return not (u and in_link_flow(u.id))                   # /genlink /pgenlink /batch /pbatch is waiting for this message
 
 
-@Bot.on_message(~filters.command(command_list) & filters.private & is_admin & filters.create(_not_in_link_flow))
+"""@Bot.on_message(~filters.command(command_list) & filters.private & is_admin & filters.create(_not_in_link_flow))
 async def channel_post(client: Client, message: Message):
         
     reply_text = await message.reply_text("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
@@ -38,7 +38,7 @@ async def channel_post(client: Client, message: Message):
     await reply_text.edit(f"<b>Bᴇʟᴏᴡ ɪs ʏᴏᴜʀ ʟɪɴᴋ::</b>\n<blockquote>{link}</blockquote>", reply_markup=reply_markup, disable_web_page_preview=True)
 
     #if not DISABLE_CHANNEL_BUTTON:
-        #await post_message.edit_reply_markup(reply_markup)
+        #await post_message.edit_reply_markup(reply_markup)"""
 
 """@Bot.on_message(filters.channel & filters.incoming & filters.chat(CHANNEL_ID))
 async def new_post(client: Client, message: Message):
