@@ -5,6 +5,28 @@ from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from bot import Bot
 from helper_func import encode, get_message_ref, is_admin
 from core.flow import link_flow
+import asyncio
+
+CANCEL_TXT = "<b>❌ Cᴀɴᴄᴇʟʟᴇᴅ.</b>"
+
+
+async def _ask(client: Client, message: Message, text: str):
+    """Ask the admin for the next message. Accepts ANY incoming message (file, text, forward) so it can never
+    leak into `channel_post` (which would make a single-file link). Returns None on /cancel or timeout."""
+    try:
+        reply = await client.ask(text=text + "\n<i>/cancel ᴛᴏ sᴛᴏᴘ</i>", chat_id=message.from_user.id, filters=filters.incoming,
+                                 timeout=60, disable_web_page_preview=True)
+    except asyncio.TimeoutError:
+        await message.reply("<b>⏰ Tɪᴍᴇᴅ ᴏᴜᴛ. Sᴇɴᴅ ᴛʜᴇ ᴄᴏᴍᴍᴀɴᴅ ᴀɢᴀɪɴ.</b>")
+        return None
+    except Exception as e:
+        print(f"[link_generator] ask failed: {e}")
+        return None
+    if reply.text and reply.text.strip().lower().startswith("/cancel"):
+        await reply.reply(CANCEL_TXT, quote=True)
+        return None
+    return reply
+
 
 
 async def _batch_link(client: Client, message: Message, prefix: str, title: str):
@@ -15,9 +37,8 @@ async def _batch_link(client: Client, message: Message, prefix: str, title: str)
 async def _batch_link_inner(client: Client, message: Message, prefix: str, title: str):
     channel = f"<a href={client.db_channel.invite_link}>ᴅʙ ᴄʜᴀɴɴᴇʟ</a>" 
     while True:
-        try:
-            first_message = await client.ask(text=f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Fɪʀsᴛ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>", chat_id = message.from_user.id, filters=(filters.forwarded | (filters.text & ~filters.forwarded)), timeout=60, disable_web_page_preview=True)
-        except:
+        first_message = await _ask(client, message, f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Fɪʀsᴛ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>")
+        if not first_message:
             return
         f_cid, f_msg_id = await get_message_ref(client, first_message)
         if f_msg_id:
@@ -27,9 +48,8 @@ async def _batch_link_inner(client: Client, message: Message, prefix: str, title
             continue
 
     while True:
-        try:
-            second_message = await client.ask(text =f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Lᴀsᴛ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>", chat_id = message.from_user.id, filters=(filters.forwarded | (filters.text & ~filters.forwarded)), timeout=60, disable_web_page_preview=True)
-        except:
+        second_message = await _ask(client, message, f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Lᴀsᴛ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>")
+        if not second_message:
             return
         s_cid, s_msg_id = await get_message_ref(client, second_message)
         if s_msg_id and s_cid == f_cid:
@@ -69,9 +89,8 @@ async def _single_link(client: Client, message: Message, prefix: str, title: str
 async def _single_link_inner(client: Client, message: Message, prefix: str, title: str):
     channel = f"<a href={client.db_channel.invite_link}>ᴅʙ ᴄʜᴀɴɴᴇʟ</a>"
     while True:
-        try:
-            channel_message = await client.ask(text =f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>", chat_id = message.from_user.id, filters=(filters.forwarded | (filters.text & ~filters.forwarded)), timeout=60, disable_web_page_preview=True)
-        except:
+        channel_message = await _ask(client, message, f"<b><blockquote>Fᴏʀᴡᴀʀᴅ ᴛʜᴇ Mᴇssᴀɢᴇ ғʀᴏᴍ {channel} (ᴡɪᴛʜ ǫᴜᴏᴛᴇs)..</blockquote>\n<blockquote>Oʀ Sᴇɴᴅ ᴛʜᴇ {channel} Pᴏsᴛ Lɪɴᴋ</blockquote></b>")
+        if not channel_message:
             return
         c_id, msg_id = await get_message_ref(client, channel_message)
         if msg_id:
