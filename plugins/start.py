@@ -39,6 +39,12 @@ async def start_command(client: Client, message: Message):
         if base64_string.startswith("verify_"):
             return await handle_verify(client, message, base64_string[7:])
 
+        # deep link t.me/<bot>?start=premium  ->  open the premium plans list (same as /premium)
+        if base64_string.lower() in ("premium", "plan", "plans"):
+            from plugins.premium import _plans_view
+            text_, kb_ = await _plans_view(id)
+            return await client.send_message(id, text_, reply_markup=kb_, disable_web_page_preview=True)
+
         # premium link (/pgenlink): only premium users, admins and the owner. nobody is asked to verify.
         string = await decode(base64_string)
         if string and string.startswith("pget-"):
@@ -144,10 +150,11 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
         if len(argument) == 3:
             try:
                 channel_id, (start, end) = resolve_channel(client, int(argument[1]), int(argument[2]))
-            except:
+            except Exception as e:
+                print(f"[deliver_files] batch parse error: {e}")
                 return
             if channel_id is None:
-                return
+                return await message.reply("<b>❌ Lɪɴᴋ ɪs ɪɴᴠᴀʟɪᴅ ᴏʀ ɪᴛs DB ᴄʜᴀɴɴᴇʟ ɪs ɴᴏᴛ ɪɴ CHANNEL_ID.</b>")
                     
             if start <= end:
                 ids = range(start,end+1)
@@ -172,11 +179,15 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
         await message.reply_chat_action(ChatAction.UPLOAD_DOCUMENT)  
         
         try: messages = await get_messages(client, ids, channel_id)
-        except: return await message.reply("<b><i>Sᴏᴍᴇᴛʜɪɴɢ ᴡᴇɴᴛ ᴡʀᴏɴɢ..!</i></b>")
+        except Exception as e:
+            print(f"[deliver_files] get_messages failed channel={channel_id} ids={list(ids)[:3]}..: {e}")
+            return await message.reply("<b><i>Sᴏᴍᴇᴛʜɪɴɢ ᴡᴇɴᴛ ᴡʀᴏɴɢ..!</i></b>")
             
         AUTO_DEL, DEL_TIMER, HIDE_CAPTION, CHNL_BTN, PROTECT_MODE = await asyncio.gather(kingdb.get_auto_delete(), kingdb.get_del_timer(), kingdb.get_hide_caption(), kingdb.get_channel_button(), kingdb.get_protect_content())   
         if CHNL_BTN: button_name, button_link = await kingdb.get_channel_button_link()
             
+        if not messages:
+            return await message.reply("<b>❌ Nᴏ ғɪʟᴇs ғᴏᴜɴᴅ (ᴍᴇssᴀɢᴇs ᴅᴇʟᴇᴛᴇᴅ ᴏʀ ʙᴏᴛ ɪs ɴᴏᴛ ᴀᴅᴍɪɴ ɪɴ ᴛʜᴀᴛ DB ᴄʜᴀɴɴᴇʟ).</b>")
         for idx, msg in enumerate(messages):
             if bool(CUSTOM_CAPTION) & bool(msg.document):
                 caption = CUSTOM_CAPTION.format(previouscaption = "" if not msg.caption else msg.caption.html, filename = msg.document.file_name)
@@ -201,13 +212,18 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
                     if idx == len(messages) - 1: last_message = copied_msg
 
             except FloodWait as e:
-                await asyncio.sleep(e.x)
-                copied_msg = await msg.copy(chat_id=id, caption=caption, parse_mode=ParseMode.HTML, reply_markup=reply_markup, protect_content=PROTECT_MODE)
-                await asyncio.sleep(0.1)
-                
-                if AUTO_DEL:
-                    asyncio.create_task(delete_message(copied_msg, DEL_TIMER))
-                    if idx == len(messages) - 1: last_message = copied_msg
+                await asyncio.sleep(getattr(e, "value", None) or getattr(e, "x", 5))
+                try:
+                    copied_msg = await msg.copy(chat_id=id, caption=caption, parse_mode=ParseMode.HTML, reply_markup=reply_markup, protect_content=PROTECT_MODE)
+                    await asyncio.sleep(0.1)
+                    if AUTO_DEL:
+                        asyncio.create_task(delete_message(copied_msg, DEL_TIMER))
+                        if idx == len(messages) - 1: last_message = copied_msg
+                except Exception as e2:
+                    print(f"[deliver_files] copy failed after flood msg={msg.id}: {e2}")
+            except Exception as e:
+                print(f"[deliver_files] copy failed msg={msg.id}: {e}")
+                continue
                         
         if AUTO_DEL and last_message:
                 asyncio.create_task(auto_del_notification(client.username, last_message, DEL_TIMER, base64_string))
