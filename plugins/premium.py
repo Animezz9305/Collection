@@ -11,6 +11,7 @@ admins   /addpremium <user id> <duration>      e.g. /addpremium 123456 30d
 
 Plans, UPI id and the trial length are set by the owner in /settings → plan settings.
 """
+import asyncio
 import logging
 import time
 from typing import Dict
@@ -30,6 +31,17 @@ log = logging.getLogger(__name__)
 PROOF_TTL = 600
 _waiting: Dict[int, dict] = {}                 # user id -> {"idx", "expires"}: sending a payment screenshot
 CLOSE = Btn(sc("✖ close"), callback_data="close")
+
+
+def _colored(text: str, color: str, **kw):
+    """Button with Telegram's blue ("primary") / green ("success") background when this pyrogram build
+    supports it; falls back to a normal button otherwise (nothing breaks on older versions)."""
+    try:
+        from pyrogram.enums import ButtonStyle
+        style = {"primary": ButtonStyle.PRIMARY, "success": ButtonStyle.SUCCESS}[color]
+        return Btn(text, style=style, **kw)
+    except Exception:
+        return Btn(text, **kw)
 
 
 # ------------------------------------------------------------------ helpers
@@ -52,46 +64,80 @@ def _plan_cards(plans: list) -> str:
     return "\n".join(f"{i}. {plan_label(p)}" for i, p in enumerate(plans, 1))
 
 
+PLAN_LIST_TTL = 600          # the premium list message deletes itself after 10 minutes
+
+
+async def _expire(msg, secs: int = PLAN_LIST_TTL):
+    try:
+        await asyncio.sleep(secs)
+        await msg.delete()
+    except Exception:
+        pass
+
+
+def expire_later(msg, secs: int = PLAN_LIST_TTL):
+    """Delete this (already sent) message after `secs` seconds. Safe to call with None."""
+    if msg is not None:
+        asyncio.create_task(_expire(msg, secs))
+
+
+DEFAULT_PERKS = [
+    "no verification, just open the link",
+    "access to premium-only links",
+]
+
+
+def perks_of(cfg: dict) -> list:
+    """Bullet points of the premium message: the owner's own list (/settings -> plan settings) or the default."""
+    perks = [str(x).strip() for x in (cfg.get("perks") or []) if str(x).strip()]
+    return perks or list(DEFAULT_PERKS)
+
+
 async def _plans_view(uid: int):
     """(text, keyboard) of the plan list."""
     cfg = await kingdb.get_cfg()
     plans = list(cfg.get("plans") or [])
     exp = await kingdb.get_premium_expiry(uid)
-    head = tpl("<b>『 premium 』</b>\n<blockquote>no verification. just open the link and get your files.</blockquote>\n")
+    perks = "\n".join("• " + sc(esc(x)) for x in perks_of(cfg))
+    text = tpl("<b>『 premium 』</b>\n") + f"<blockquote>{perks}</blockquote>\n"
     if exp:
-        head += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
+        text += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
     upi = cfg.get("upi_id")
     rows = []
+    trial = int(cfg.get("trial_secs") or 0)
+    if trial and not exp and not await kingdb.trial_used(uid):
+        rows.append([_colored(sc(f"free trial • {fmt_secs(trial)}"), "primary", callback_data="pm|trial")])      # full width, on top
+    text += tpl("\n<b>『 plans 』</b>\n")
     if not plans:
-        body = sc("premium isn't on sale right now. please contact the admin.")
-    elif not upi:
-        body = _plan_cards(plans) + "\n\n" + sc("online payment isn't set up yet. please contact the admin to buy.")
+        text += sc("premium isn't on sale right now. please contact the admin.")
     else:
-        body = _plan_cards(plans) + "\n\n" + sc("pick a plan to pay via UPI QR.")
-        rows = [[Btn(f"💳 {plan_label(p)}", callback_data=f"pm|pick|{i}")] for i, p in enumerate(plans)]
+        text += f"<blockquote>{_plan_cards(plans)}</blockquote>\n"
+        if upi:
+            text += sc("pick a plan to pay via UPI QR.")
+            btns = [_colored(sc(plan_label(p)), "primary" if i < 2 else "success", callback_data=f"pm|pick|{i}")
+                    for i, p in enumerate(plans)]                                                 # first 2 blue, rest green
+            rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]                               # 2 buttons per line
+        else:
+            text += sc("online payment isn't set up yet. please contact the admin to buy.")
     if await _is_staff(uid):                      # tell the owner / admins exactly what is still missing
         missing = [m for m, ok in (("add at least one plan", bool(plans)), ("set the UPI id", bool(upi))) if not ok]
         if missing:
-            body += "\n\n" + tpl("<blockquote>⚙️ admin: " + " and ".join(missing) + " in /settings → plan settings.</blockquote>")
-    trial = int(cfg.get("trial_secs") or 0)
-    if trial and not exp and not await kingdb.trial_used(uid):
-        rows.append([Btn(sc(f"🎁 free trial • {fmt_secs(trial)}"), callback_data="pm|trial")])
-    rows.append([Btn(sc("📞 contact"), url=contact_url(cfg))])
-    rows.append([CLOSE])
-    return head + body, Markup(rows)
+            text += "\n\n" + tpl("<blockquote>⚙️ admin: " + " and ".join(missing) + " in /settings → plan settings.</blockquote>")
+    rows.append([Btn(sc("contact"), url=contact_url(cfg))])                                       # last line: contact only
+    return text, Markup(rows)
 
 
 async def _edit_or_send(client, query, text: str, kb):
     try:
         if query.message.photo:
             await query.message.delete()
-            await client.send_message(query.message.chat.id, text, reply_markup=kb)
+            expire_later(await client.send_message(query.message.chat.id, text, reply_markup=kb))
         else:
             await query.message.edit_text(text, reply_markup=kb, disable_web_page_preview=True)
     except MessageNotModified:
         pass
     except Exception:
-        await client.send_message(query.message.chat.id, text, reply_markup=kb)
+        expire_later(await client.send_message(query.message.chat.id, text, reply_markup=kb))
 
 
 async def do_trial(uid: int) -> str:
@@ -110,7 +156,7 @@ async def do_trial(uid: int) -> str:
 @Bot.on_message(filters.command(["plan", "premium"]) & filters.private & ~banUser)
 async def plan_cmd(client, message):
     text, kb = await _plans_view(message.from_user.id)
-    await message.reply_text(text, reply_markup=kb, quote=True)
+    expire_later(await message.reply_text(text, reply_markup=kb, quote=True))
 
 
 @Bot.on_message(filters.command("myplan") & filters.private & ~banUser)
