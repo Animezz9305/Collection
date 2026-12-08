@@ -353,6 +353,16 @@ class SidDataBase:
     async def set_cfg(self, **fields):
         await self.cfg_data.update_one({'_id': 'main'}, {'$set': fields}, upsert=True)
 
+    # extra DB channels (added from /settings); the main one lives in config.py
+    async def get_db_channels(self) -> list:
+        return [int(c) for c in ((await self.get_cfg()).get('db_channels') or [])]
+
+    async def add_db_channel(self, channel_id: int):
+        await self.cfg_data.update_one({'_id': 'main'}, {'$addToSet': {'db_channels': int(channel_id)}}, upsert=True)
+
+    async def del_db_channel(self, channel_id: int):
+        await self.cfg_data.update_one({'_id': 'main'}, {'$pull': {'db_channels': int(channel_id)}})
+
     async def get_verify_time(self) -> int:
         v = (await self.get_cfg()).get('verify_time')           # 0 = no verify time: verify on every link
         return DEFAULT_VERIFY_TIME if v is None else int(v)
