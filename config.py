@@ -14,26 +14,11 @@ APP_ID = int(os.environ.get("APP_ID", ""))
 #Your API Hash from my.telegram.org, --⚠️ REQUIRED--
 API_HASH = os.environ.get("API_HASH", "")
 
-#Your db channel Id(s) --⚠️ REQUIRED--
-#Ek se zyada DB channel add karne ke liye IDs ko space ya comma se alag karo:
-#   CHANNEL_ID = "-1002538048305 -1001234567890 -1009876543210"
-#- Pehla ID PRIMARY hai: bot ki saari nayi files (upload) isi channel me save hongi.
-#- Baaki channels extra hain: unki purani/nayi links (genlink, batch) bhi kaam karengi.
-def _parse_channel_ids(raw):
-    ids = []
-    for part in str(raw).replace(",", " ").replace(";", " ").split():
-        try:
-            cid = int(part)
-        except ValueError:
-            continue
-        if cid not in ids:
-            ids.append(cid)
-    return ids
-
-CHANNEL_IDS = _parse_channel_ids(os.environ.get("CHANNEL_ID", "-1002538048305"))
-if not CHANNEL_IDS:
-    raise SystemExit("CHANNEL_ID is empty/invalid. Put at least one DB channel id (e.g. -1001234567890).")
-CHANNEL_ID = CHANNEL_IDS[0]   # primary DB channel (backward compatible)
+#Your MAIN db channel Id --⚠️ REQUIRED--
+#Sirf ek (main) channel yahan. Saari nayi files isi channel me save hongi.
+#Extra DB channels bot ke /settings -> "database channels" se add karo (database me save hote hain).
+CHANNEL_ID = int(str(os.environ.get("CHANNEL_ID", "-1002538048305")).replace(",", " ").split()[0])
+CHANNEL_IDS = [CHANNEL_ID]   # kept for backward compatibility
 
 #OWNER ID --⚠️ REQUIRED--
 OWNER_ID = int(os.environ.get("OWNER_ID", "8622333098"))
