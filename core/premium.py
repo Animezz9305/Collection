@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from config import OWNER_ID
 from core.ui import fmt_secs, parse_duration
-from core.premium import contact_url, make_upi_qr, plan_label
+
 MAX_PLANS = 6
 _PLAN_RE = re.compile(r"^\s*(\d+\s*[a-zA-Z]+)\s*[-–:\s]\s*[₹$]?\s*(\d+(?:\.\d{1,2})?)\s*$")
 _UPI_RE = re.compile(r"^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,30}$")
