@@ -133,20 +133,47 @@ async def get_messages(client, message_ids, channel_id=None):
     except Exception as e:
         print(f'Error occured on get_messages, reason: {e}')
 
+def _forward_info(message):
+    """Returns (chat_id, message_id) of a forwarded channel post, or (None, 0).
+    Works on new pyrofork (forward_origin) and falls back to the old properties."""
+    origin = getattr(message, "forward_origin", None)
+    if origin:
+        chat = None
+        for attr in ("chat", "sender_chat"):
+            obj = getattr(origin, attr, None)
+            if obj is not None and getattr(obj, "id", None):
+                chat = obj
+                break
+            inner = getattr(obj, "sender_chat", None) if obj is not None else None
+            if inner is not None and getattr(inner, "id", None):
+                chat = inner
+                break
+        msg_id = getattr(origin, "message_id", 0) or 0
+        if chat and msg_id:
+            return chat.id, msg_id
+        return None, 0
+    try:
+        chat = message.forward_from_chat
+        if chat:
+            return chat.id, message.forward_from_message_id or 0
+    except Exception:
+        pass
+    return None, 0
+
+
 async def get_message_ref(client, message):
     """Returns (channel_id, msg_id) if the forwarded message / post link belongs to one of
     the DB channels, else (None, 0)."""
     channels = getattr(client, "db_channels", None) or {client.db_channel.id: client.db_channel}
-    origin = getattr(message, "forward_origin", None)
-    if origin:
-        # Channel post forwarded: origin has .chat and .message_id
-        chat = getattr(origin, "chat", None) or getattr(origin, "sender_chat", None)
-        if chat and chat.id in channels:
-            return chat.id, getattr(origin, "message_id", 0)
+    if getattr(message, "forward_origin", None) or getattr(message, "forward_date", None):
+        cid, mid = _forward_info(message)
+        if cid in channels and mid:
+            return cid, mid
+        print(f"[get_message_ref] forward not from a DB channel: chat={cid} msg={mid} db_channels={list(channels)}")
         return None, 0
     elif message.text:
-        pattern = r"https://t.me/(?:c/)?(.*)/(\d+)"
-        matches = re.match(pattern, message.text)
+        pattern = r"https?://t\.me/(?:c/)?([^/\s]+)/(?:\d+/)?(\d+)"
+        matches = re.match(pattern, message.text.strip())
         if not matches:
             return None, 0
         channel_id = matches.group(1)
@@ -155,7 +182,7 @@ async def get_message_ref(client, message):
             if channel_id.isdigit():
                 if f"-100{channel_id}" == str(cid):
                     return cid, msg_id
-            elif channel_id == chat.username:
+            elif chat.username and channel_id.lower() == chat.username.lower():
                 return cid, msg_id
     return None, 0
 
