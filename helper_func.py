@@ -104,34 +104,30 @@ def resolve_channel(client, *numbers):
         base = abs(cid)
         if all(n > 0 and n % base == 0 for n in numbers):
             return cid, [n // base for n in numbers]
+    print(f"[resolve_channel] no DB channel matches {numbers}; loaded={list(getattr(client, 'db_channels', {}))}")
     return None, []
 
 
 async def get_messages(client, message_ids, channel_id=None):
     channel_id = channel_id or client.db_channel.id
-    try:
-        messages = []
-        total_messages = 0
-        while total_messages != len(message_ids):
-            temb_ids = message_ids[total_messages:total_messages+200]
+    message_ids = list(message_ids)
+    messages = []
+    for i in range(0, len(message_ids), 200):
+        temb_ids = message_ids[i:i+200]
+        try:
             try:
-                msgs = await client.get_messages(
-                    chat_id=channel_id,
-                    message_ids=temb_ids
-                )
+                msgs = await client.get_messages(chat_id=channel_id, message_ids=temb_ids)
             except FloodWait as e:
-                await asyncio.sleep(e.x)
-                msgs = await client.get_messages(
-                    chat_id=channel_id,
-                    message_ids=temb_ids
-                )
-            except:
-                pass
-            total_messages += len(temb_ids)
-            messages.extend(msgs)
-        return messages
-    except Exception as e:
-        print(f'Error occured on get_messages, reason: {e}')
+                await asyncio.sleep(e.value if hasattr(e, "value") else e.x)
+                msgs = await client.get_messages(chat_id=channel_id, message_ids=temb_ids)
+        except Exception as e:
+            print(f"[get_messages] chat={channel_id} ids={temb_ids[:3]}..: {e}")
+            continue
+        if not isinstance(msgs, list):
+            msgs = [msgs]
+        # skip deleted / empty slots so one missing post doesn't break the whole batch
+        messages.extend(m for m in msgs if m and not getattr(m, "empty", False))
+    return messages
 
 def _forward_info(message):
     """Returns (chat_id, message_id) of a forwarded channel post, or (None, 0).
@@ -152,12 +148,6 @@ def _forward_info(message):
         if chat and msg_id:
             return chat.id, msg_id
         return None, 0
-    try:
-        chat = message.forward_from_chat
-        if chat:
-            return chat.id, message.forward_from_message_id or 0
-    except Exception:
-        pass
     return None, 0
 
 
@@ -165,7 +155,7 @@ async def get_message_ref(client, message):
     """Returns (channel_id, msg_id) if the forwarded message / post link belongs to one of
     the DB channels, else (None, 0)."""
     channels = getattr(client, "db_channels", None) or {client.db_channel.id: client.db_channel}
-    if getattr(message, "forward_origin", None) or getattr(message, "forward_date", None):
+    if getattr(message, "forward_origin", None):
         cid, mid = _forward_info(message)
         if cid in channels and mid:
             return cid, mid
