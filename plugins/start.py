@@ -41,9 +41,9 @@ async def start_command(client: Client, message: Message):
 
         # deep link t.me/<bot>?start=premium  ->  open the premium plans list (same as /premium)
         if base64_string.lower() in ("premium", "plan", "plans"):
-            from plugins.premium import _plans_view
+            from plugins.premium import _plans_view, expire_later
             text_, kb_ = await _plans_view(id)
-            return await client.send_message(id, text_, reply_markup=kb_, disable_web_page_preview=True)
+            return expire_later(await client.send_message(id, text_, reply_markup=kb_, disable_web_page_preview=True))
 
         # premium link (/pgenlink): only premium users, admins and the owner. nobody is asked to verify.
         string = await decode(base64_string)
