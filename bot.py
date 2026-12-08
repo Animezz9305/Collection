@@ -25,6 +25,34 @@ class Bot(Client):
         )
         self.LOGGER = LOGGER
 
+    async def load_db_channels(self, startup=False):
+        """(Re)build self.db_channels in place: main CHANNEL_ID + extra channels saved in the database.
+        Called at start and again after /settings adds or removes a channel (no restart needed)."""
+        try: extra = await kingdb.get_db_channels()
+        except Exception as e:
+            self.LOGGER(__name__).warning(f"Couldn't read extra DB channels: {e}")
+            extra = []
+        found = {}
+        for cid in [CHANNEL_ID] + [c for c in extra if c != CHANNEL_ID]:
+            try:
+                chat = await self.get_chat(cid)
+                if not chat.invite_link:
+                    try: chat.invite_link = await self.export_chat_invite_link(cid)
+                    except Exception: pass
+                found[chat.id] = chat
+            except Exception as e:
+                self.LOGGER(__name__).warning(f"DB Channel {cid} skipped: {e}")
+        if CHANNEL_ID not in found:
+            if startup:
+                self.LOGGER(__name__).warning(f"Make Sure bot is Admin in DB Channel and have proper Permissions, So Double check the CHANNEL_ID Value, Current Value {CHANNEL_ID}")
+                self.LOGGER(__name__).info('Bot Stopped..')
+                sys.exit()
+            if getattr(self, "db_channel", None):
+                found[CHANNEL_ID] = self.db_channel           # keep the main channel even if a refresh failed
+        self.db_channels.clear()
+        self.db_channels.update(found)
+        self.LOGGER(__name__).info(f"DB Channels loaded: {list(self.db_channels)} | Main: {CHANNEL_ID}")
+
     async def start(self):
         await super().start()
         bot_info = await self.get_me()
@@ -37,24 +65,9 @@ class Bot(Client):
         self.REQ_FSUB_BUTTONS = {'normal': [], 'request': {}}
         await self.update_chat_ids()
                 
-        self.db_channels = {}   # {chat_id: Chat} -> every DB channel that works
-        for cid in CHANNEL_IDS:
-            try:
-                chat = await self.get_chat(cid)
-                if not chat.invite_link:
-                    try: chat.invite_link = await self.export_chat_invite_link(cid)
-                    except Exception: pass
-                self.db_channels[chat.id] = chat
-            except Exception as e:
-                self.LOGGER(__name__).warning(f"DB Channel {cid} skipped: {e}")
-
-        # primary = first channel in CHANNEL_ID that works (all new uploads go here)
-        if not self.db_channels:
-            self.LOGGER(__name__).warning(f"Make Sure bot is Admin in DB Channel and have proper Permissions, So Double check the CHANNEL_ID Value, Current Value {CHANNEL_IDS}")
-            self.LOGGER(__name__).info('Bot Stopped..')
-            sys.exit()
-
-        self.db_channel = next(iter(self.db_channels.values()))
+        self.db_channels = {}   # {chat_id: Chat} -> main channel (config.py) + extra channels (settings)
+        await self.load_db_channels(startup=True)
+        self.db_channel = self.db_channels[CHANNEL_ID]   # main channel: all new uploads go here
 
         try:
             test = await self.send_message(chat_id = self.db_channel.id, text = "Testing")
@@ -65,7 +78,6 @@ class Bot(Client):
             self.LOGGER(__name__).info('Bot Stopped..')
             sys.exit()
 
-        self.LOGGER(__name__).info(f"DB Channels loaded: {list(self.db_channels)} | Primary: {self.db_channel.id}")
 
         self.set_parse_mode(ParseMode.HTML)
         self.LOGGER(__name__).info(f"Aᴅᴠᴀɴᴄᴇ Fɪʟᴇ-Sʜᴀʀɪɴɢ ʙᴏᴛV3 Mᴀᴅᴇ Bʏ ➪ [Tᴇʟᴇɢʀᴀᴍ Usᴇʀɴᴀᴍᴇ]")
