@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 PENDING_TTL = 300
 MIN_VERIFY, MAX_VERIFY = 60, 30 * 86400
 MIN_TRIAL, MAX_TRIAL = 3600, 30 * 86400
+MAX_DB_CHANNELS = 20
 _pending: Dict[int, dict] = {}
 
 PROMPTS = {
@@ -45,10 +46,11 @@ PROMPTS = {
     "upi": "💳 send your <b>UPI id</b> for the \"pay via UPI QR\" button, e.g. <code>name@bank</code>. send <code>0</code> to remove it.",
     "trial": "🎁 send the <b>free trial length</b>, e.g. <code>1d</code> or <code>12h</code> (1 hour to 30 days). send <code>0</code> to turn the trial off.",
     "contact": "📞 send the <b>contact</b> for the plans message: a <code>@username</code>, a t.me link or a numeric user id. send <code>0</code> to use the bot owner.",
+    "dbch": "🗄 send the <b>channel id</b> of the new database channel, e.g. <code>-1001234567890</code>. the bot must be an <b>admin</b> there (post + delete messages).",
     "plan": "➕ send the new plan as <b>duration price</b>, e.g. <code>7d 49</code> or <code>30d 129</code>",
 }
 SCREEN_OF = {"dom": "sh", "api": "sh", "purl": "sh", "pkey": "sh", "time": "sh", "tut": "sh", "msdom": "ms", "msapi": "ms", "mstut": "ms",
-             "upi": "pl", "trial": "pl", "plan": "pl", "contact": "pl"}
+             "upi": "pl", "trial": "pl", "plan": "pl", "contact": "pl", "dbch": "dc"}
 
 
 # ------------------------------------------------------------------ helpers
@@ -92,7 +94,7 @@ async def _show(query, text: str, kb):
 
 
 # ------------------------------------------------------------------ screens
-async def render(screen: str):
+async def render(screen: str, client=None):
     cfg = await kingdb.get_cfg()
     entries = ms.clean(cfg.get("shorteners"))
     mode = ms.norm_mode(cfg.get("shortener_mode"))
@@ -156,8 +158,26 @@ async def render(screen: str):
         rows.append([_b(sc("‹ back"), "home"), CLOSE])
         return text, Markup(rows)
 
-    text = tpl("<b>『 owner settings 』</b>\n<blockquote>shortener, verification and premium plans.</blockquote>")
-    rows = [[_b(sc("🔗 shortener settings"), "sh"), _b(sc("💎 plan settings"), "pl")], [CLOSE]]
+    if screen == "dc":
+        from config import CHANNEL_ID
+        extra = await kingdb.get_db_channels()
+        chats = getattr(client, "db_channels", {}) or {}
+
+        def _name(cid):
+            c = chats.get(cid)
+            return esc(getattr(c, "title", None) or "") or sc("not reachable")
+        lines = f"⭐ <code>{CHANNEL_ID}</code> • {_name(CHANNEL_ID)} • " + sc("main (config.py)")
+        for i, cid in enumerate(extra, 1):
+            lines += f"\n{i}. <code>{cid}</code> • {_name(cid)}" + ("" if cid in chats else " ⚠️")
+        text = tpl("<b>『 database channels 』</b>\n<blockquote>main channel: all new uploads are saved here.\nextra channels: their links (genlink, batch) work exactly like the main one.\n"
+                   "removing a channel stops its old links from working.</blockquote>\n") + lines
+        rows = [[_b(f"🗑 {i}. {cid}", "dcd", str(i - 1))] for i, cid in enumerate(extra, 1)]
+        rows.append([_b(sc("➕ add database channel"), "ask", "dbch")])
+        rows.append([_b(sc("‹ back"), "home"), CLOSE])
+        return text, Markup(rows)
+
+    text = tpl("<b>『 owner settings 』</b>\n<blockquote>shortener, verification, premium plans and database channels.</blockquote>")
+    rows = [[_b(sc("🔗 shortener settings"), "sh"), _b(sc("💎 plan settings"), "pl")], [_b(sc("🗄 database channels"), "dc")], [CLOSE]]
     return text, Markup(rows)
 
 
@@ -261,6 +281,34 @@ async def validate_and_save(kind: str, text: str):
     return None
 
 
+async def add_db_channel(client, text: str):
+    """Adds an extra DB channel. Returns an error text, or None when it was added."""
+    try:
+        cid = int((text or "").strip())
+    except ValueError:
+        return "send the numeric channel id, like -1001234567890"
+    if cid >= 0 or not str(cid).startswith("-100"):
+        return "a channel id starts with -100"
+    from config import CHANNEL_ID
+    extra = await kingdb.get_db_channels()
+    if cid == CHANNEL_ID or cid in extra:
+        return "that channel is already added"
+    if len(extra) >= MAX_DB_CHANNELS:
+        return f"you can add {MAX_DB_CHANNELS} extra channels at most"
+    try:
+        await client.get_chat(cid)
+    except Exception:
+        return "i can't find that channel. add the bot to it as admin first"
+    try:
+        test = await client.send_message(cid, "Testing")
+        await test.delete()
+    except Exception:
+        return "the bot must be an admin there with post and delete messages permission"
+    await kingdb.add_db_channel(cid)
+    await client.load_db_channels()
+    return None
+
+
 async def _has_pending(_, __, message):
     u = getattr(message, "from_user", None)
     p = _pending.get(u.id) if u else None
@@ -317,6 +365,8 @@ async def on_answer(client, message):
                 new, err = ms.add_entry((await kingdb.get_cfg()).get("shorteners"), p.get("tmp", ""), key)
                 if not err:
                     await kingdb.set_cfg(shorteners=new)
+        elif p["kind"] == "dbch":                           # add an extra database channel
+            err = await add_db_channel(client, message.text)
         else:
             err = await validate_and_save(p["kind"], message.text)
     except Exception as e:
@@ -331,7 +381,7 @@ async def on_answer(client, message):
         await message.reply_text(tpl("<b>⚠️ {e}</b>\n/cancel to stop.", e=sc(err)), quote=True)
         return message.stop_propagation()
     _pending.pop(uid, None)
-    text, kb = await render(p.get("screen", "sh"))
+    text, kb = await render(p.get("screen", "sh"), client)
     try:
         await client.edit_message_text(p["chat_id"], p["msg_id"], text, reply_markup=kb)
     except MessageNotModified:
@@ -351,7 +401,7 @@ async def cancel_answer(client, message):
 # ------------------------------------------------------------------ command + buttons
 @Bot.on_message(filters.command("settings") & filters.private & is_admin)
 async def settings_cmd(client, message):
-    text, kb = await render("home")
+    text, kb = await render("home", client)
     await message.reply_text(text, reply_markup=kb, quote=True)
 
 
@@ -367,8 +417,18 @@ async def os_cb(client, query):
     try:
         cfg = await kingdb.get_cfg()
         entries = ms.clean(cfg.get("shorteners"))
-        if action in ("home", "sh", "ms", "pl"):
+        if action in ("home", "sh", "ms", "pl", "dc"):
             screen = action
+        elif action == "dcd":                               # remove an extra database channel
+            screen = "dc"
+            extra = await kingdb.get_db_channels()
+            if arg.isdigit() and int(arg) < len(extra):
+                await kingdb.del_db_channel(extra[int(arg)])
+                await client.load_db_channels()
+            else:
+                alert = "that channel no longer exists"
+        elif action == "ask" and arg == "dbch" and len(await kingdb.get_db_channels()) >= MAX_DB_CHANNELS:
+            screen, alert = "dc", f"you can add {MAX_DB_CHANNELS} extra channels at most"
         elif action in ("mst", "msd", "msm"):               # shorteners list: switch on/off, remove, failover <-> rotate
             screen = "ms"
             if action == "msm":
@@ -445,5 +505,5 @@ async def os_cb(client, query):
             await query.answer(sc(alert), show_alert=True)
         else:
             await query.answer()
-        await _show(query, *await render(screen))
+        await _show(query, *await render(screen, client))
     query.stop_propagation()
