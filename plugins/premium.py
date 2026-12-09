@@ -168,8 +168,10 @@ async def myplan_cmd(client, message):
                    l=left(exp), t=fmt_ts(exp))
         kb = Markup([[Btn(sc("💎 extend"), callback_data="buy_prem")], [CLOSE]])
     else:
-        body = tpl("<b>『 your plan 』</b>\n<blockquote>plan: free\nfiles need verification, premium skips it.</blockquote>")
-        kb = Markup([[Btn(buy_premium_label(), callback_data="buy_prem")], [CLOSE]])
+        body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ Iɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
+                "<blockquote>Sᴛᴀᴛᴜs: ғʀᴇᴇ</blockquote>\n"
+                "<blockquote>ʏᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀɴʏ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴘʟᴀɴ..</blockquote>")
+        kb = Markup([[_colored(buy_premium_label(), "primary", callback_data="buy_prem")], [CLOSE]])    # blue button
     await message.reply_text(body, reply_markup=kb, quote=True)
 
 
