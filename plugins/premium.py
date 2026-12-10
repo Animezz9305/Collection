@@ -62,7 +62,7 @@ async def _dm(client, uid: int, text: str):
 
 _MONO = str.maketrans("0123456789", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿")
 _BOLD = {**{chr(65 + i): chr(0x1D5D4 + i) for i in range(26)}, **{chr(97 + i): chr(0x1D5EE + i) for i in range(26)}}
-LINE = "──────────────────"
+LINE = "───────────────────"
 
 
 def _bold(text: str) -> str:
@@ -110,7 +110,7 @@ async def _plans_view(uid: int):
     plans = list(cfg.get("plans") or [])
     exp = await kingdb.get_premium_expiry(uid)
     perks = "\n".join("• " + sc(esc(x)) for x in perks_of(cfg))
-    text = f"<blockquote>{_bold('PREMIUM VIP SUBSCRIPTION PLANS')}</blockquote>\n<blockquote>{perks}</blockquote>\n"
+    text = f"<blockquote>{_bold('PREMIUM SUBSCRIPTION PLANS')}</blockquote>\n<blockquote>{perks}</blockquote>\n"
     if exp:
         text += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
     upi = cfg.get("upi_id")
