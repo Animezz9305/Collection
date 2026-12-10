@@ -40,7 +40,8 @@ def _colored(text: str, color: str, **kw):
         from pyrogram.enums import ButtonStyle
         style = {"primary": ButtonStyle.PRIMARY, "success": ButtonStyle.SUCCESS}[color]
         return Btn(text, style=style, **kw)
-    except Exception:
+    except Exception as e:
+        log.warning("button colour not applied (%s: %s) - using a normal button", type(e).__name__, e)
         return Btn(text, **kw)
 
 
