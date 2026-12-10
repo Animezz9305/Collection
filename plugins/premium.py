@@ -123,7 +123,7 @@ async def _plans_view(uid: int):
     else:
         text += f"<blockquote><b>{sc('select your plan :')}</b></blockquote>\n<blockquote>{_plan_cards(plans)}</blockquote>\n{LINE}\n"
         if upi:
-            text += f"<blockquote>❗️ {sc('pick a plan to pay via UPI QR.')}</blockquote>\n{LINE}"
+            text += f"<blockquote>❗️{sc('pick a plan to pay via UPI QR.')}</blockquote>\n{LINE}"
             btns = [_colored(sc(plan_label(p)), "success", callback_data=f"pm|pick|{i}")
                     for i, p in enumerate(plans)]                                                 # all green
             rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]                               # 2 buttons per line
@@ -178,7 +178,7 @@ async def myplan_cmd(client, message):
                    l=left(exp), t=fmt_ts(exp))
         kb = Markup([[Btn(sc("💎 extend"), callback_data="buy_prem")], [CLOSE]])
     else:
-        body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ Iɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
+        body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ ɪɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
                 "<blockquote>Sᴛᴀᴛᴜs: <b>ғʀᴇᴇ</b></blockquote>\n"
                 "<blockquote>ʏᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀɴʏ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴘʟᴀɴ..</blockquote>")
         kb = Markup([[_colored(buy_premium_label(), "primary", callback_data="buy_prem")], [CLOSE]])    # blue button
