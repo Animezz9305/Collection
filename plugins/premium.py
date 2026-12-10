@@ -114,8 +114,8 @@ async def _plans_view(uid: int):
         text += f"<blockquote>{_plan_cards(plans)}</blockquote>\n"
         if upi:
             text += sc("pick a plan to pay via UPI QR.")
-            btns = [_colored(sc(plan_label(p)), "primary" if i < 2 else "success", callback_data=f"pm|pick|{i}")
-                    for i, p in enumerate(plans)]                                                 # first 2 blue, rest green
+            btns = [_colored(sc(plan_label(p)), "success", callback_data=f"pm|pick|{i}")
+                    for i, p in enumerate(plans)]                                                 # all green
             rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]                               # 2 buttons per line
         else:
             text += sc("online payment isn't set up yet. please contact the admin to buy.")
@@ -123,7 +123,7 @@ async def _plans_view(uid: int):
         missing = [m for m, ok in (("add at least one plan", bool(plans)), ("set the UPI id", bool(upi))) if not ok]
         if missing:
             text += "\n\n" + tpl("<blockquote>⚙️ admin: " + " and ".join(missing) + " in /settings → plan settings.</blockquote>")
-    rows.append([Btn(sc("contact"), url=contact_url(cfg))])                                       # last line: contact only
+    rows.append([_colored(sc("contact"), "primary", url=contact_url(cfg))])                                       # last line: contact only
     return text, Markup(rows)
 
 
