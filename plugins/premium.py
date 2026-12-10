@@ -72,7 +72,7 @@ def _bold(text: str) -> str:
 
 def _plan_cards(plans: list) -> str:
     """◍ ᴅᴜʀᴀᴛɪᴏɴ: ( ₹price ) - one line per plan (plans come from /settings -> plan settings)."""
-    return "\n".join(f"◍ {sc(fmt_secs(p['secs'])).translate(_MONO)}: ( ₹{p['price']} )" for p in plans)
+    return "\n".join(f"◍ <b>{sc(fmt_secs(p['secs']))}</b>: ( ₹{p['price']} )" for p in plans)
 
 
 PLAN_LIST_TTL = 600          # the premium list message deletes itself after 10 minutes
@@ -94,7 +94,7 @@ def expire_later(msg, secs: int = PLAN_LIST_TTL):
 
 DEFAULT_PERKS = [
     "no verification, just open the link",
-    "access to premium-only links",
+    "access to premium - content links",
 ]
 
 
@@ -179,7 +179,7 @@ async def myplan_cmd(client, message):
         kb = Markup([[Btn(sc("💎 extend"), callback_data="buy_prem")], [CLOSE]])
     else:
         body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ Iɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
-                "<blockquote>Sᴛᴀᴛᴜs: ғʀᴇᴇ</blockquote>\n"
+                "<blockquote>Sᴛᴀᴛᴜs: <b>ғʀᴇᴇ</b></blockquote>\n"
                 "<blockquote>ʏᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀɴʏ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴘʟᴀɴ..</blockquote>")
         kb = Markup([[_colored(buy_premium_label(), "primary", callback_data="buy_prem")], [CLOSE]])    # blue button
     await message.reply_text(body, reply_markup=kb, quote=True)
