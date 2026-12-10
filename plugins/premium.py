@@ -40,8 +40,7 @@ def _colored(text: str, color: str, **kw):
         from pyrogram.enums import ButtonStyle
         style = {"primary": ButtonStyle.PRIMARY, "success": ButtonStyle.SUCCESS}[color]
         return Btn(text, style=style, **kw)
-    except Exception as e:
-        log.warning("button colour not applied (%s: %s) - using a normal button", type(e).__name__, e)
+    except Exception:
         return Btn(text, **kw)
 
 
@@ -61,8 +60,19 @@ async def _dm(client, uid: int, text: str):
         pass
 
 
+_MONO = str.maketrans("0123456789", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿")
+_BOLD = {**{chr(65 + i): chr(0x1D5D4 + i) for i in range(26)}, **{chr(97 + i): chr(0x1D5EE + i) for i in range(26)}}
+LINE = "──────────────────"
+
+
+def _bold(text: str) -> str:
+    """ascii letters -> 𝗕𝗢𝗟𝗗 sans (heading style)."""
+    return "".join(_BOLD.get(c, c) for c in text)
+
+
 def _plan_cards(plans: list) -> str:
-    return "\n".join(f"{i}. {plan_label(p)}" for i, p in enumerate(plans, 1))
+    """◍ ᴅᴜʀᴀᴛɪᴏɴ: ( ₹price ) - one line per plan (plans come from /settings -> plan settings)."""
+    return "\n".join(f"◍ {sc(fmt_secs(p['secs'])).translate(_MONO)}: ( ₹{p['price']} )" for p in plans)
 
 
 PLAN_LIST_TTL = 600          # the premium list message deletes itself after 10 minutes
@@ -100,7 +110,7 @@ async def _plans_view(uid: int):
     plans = list(cfg.get("plans") or [])
     exp = await kingdb.get_premium_expiry(uid)
     perks = "\n".join("• " + sc(esc(x)) for x in perks_of(cfg))
-    text = tpl("<b>『 premium 』</b>\n") + f"<blockquote>{perks}</blockquote>\n"
+    text = f"<blockquote>{_bold('PREMIUM VIP SUBSCRIPTION PLANS')}</blockquote>\n<blockquote>{perks}</blockquote>\n"
     if exp:
         text += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
     upi = cfg.get("upi_id")
@@ -108,13 +118,12 @@ async def _plans_view(uid: int):
     trial = int(cfg.get("trial_secs") or 0)
     if trial and not exp and not await kingdb.trial_used(uid):
         rows.append([_colored(sc(f"free trial • {fmt_secs(trial)}"), "primary", callback_data="pm|trial")])      # full width, on top
-    text += tpl("\n<b>『 plans 』</b>\n")
     if not plans:
         text += sc("premium isn't on sale right now. please contact the admin.")
     else:
-        text += f"<blockquote>{_plan_cards(plans)}</blockquote>\n"
+        text += f"<blockquote>{_bold('SELECT YOUR DURATION :')}</blockquote>\n<blockquote>{_plan_cards(plans)}</blockquote>\n{LINE}\n"
         if upi:
-            text += sc("pick a plan to pay via UPI QR.")
+            text += f"<blockquote>❗️ {sc('pick a plan to pay via UPI QR.')}</blockquote>\n{LINE}"
             btns = [_colored(sc(plan_label(p)), "success", callback_data=f"pm|pick|{i}")
                     for i, p in enumerate(plans)]                                                 # all green
             rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]                               # 2 buttons per line
@@ -124,7 +133,7 @@ async def _plans_view(uid: int):
         missing = [m for m, ok in (("add at least one plan", bool(plans)), ("set the UPI id", bool(upi))) if not ok]
         if missing:
             text += "\n\n" + tpl("<blockquote>⚙️ admin: " + " and ".join(missing) + " in /settings → plan settings.</blockquote>")
-    rows.append([_colored(sc("contact"), "primary", url=contact_url(cfg))])                                       # last line: contact only
+    rows.append([_colored(sc("contact"), "primary", url=contact_url(cfg))])                    # last line: contact only (blue)
     return text, Markup(rows)
 
 
