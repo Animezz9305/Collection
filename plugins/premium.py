@@ -72,7 +72,7 @@ def _bold(text: str) -> str:
 
 def _plan_cards(plans: list) -> str:
     """◍ ᴅᴜʀᴀᴛɪᴏɴ: ( ₹price ) - one line per plan (plans come from /settings -> plan settings)."""
-    return "\n".join(f"◍ <b>{sc(fmt_secs(p['secs']))}</b>: ( ₹{p['price']} )" for p in plans)
+    return "\n".join(f"◍ <b>{sc(fmt_secs(p['secs'])).translate(_MONO)}</b>: ( ₹{p['price']} )" for p in plans)
 
 
 PLAN_LIST_TTL = 600          # the premium list message deletes itself after 10 minutes
@@ -110,7 +110,7 @@ async def _plans_view(uid: int):
     plans = list(cfg.get("plans") or [])
     exp = await kingdb.get_premium_expiry(uid)
     perks = "\n".join("• " + sc(esc(x)) for x in perks_of(cfg))
-    text = f"<blockquote>{_bold('PREMIUM SUBSCRIPTION PLANS')}</blockquote>\n<blockquote>{perks}</blockquote>\n"
+    text = f"<blockquote>• {_bold('PREMIUM VIP SUBSCRIPTION')} •</blockquote>\n<blockquote>{perks}</blockquote>\n"
     if exp:
         text += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
     upi = cfg.get("upi_id")
@@ -121,7 +121,7 @@ async def _plans_view(uid: int):
     if not plans:
         text += sc("premium isn't on sale right now. please contact the admin.")
     else:
-        text += f"<blockquote>{_bold('SELECT YOUR DURATION :')}</blockquote>\n<blockquote>{_plan_cards(plans)}</blockquote>\n{LINE}\n"
+        text += f"<blockquote>{_bold('sᴇʟᴇᴄᴛ ʏᴏᴜʀ ᴘʟᴀɴ :')}</blockquote>\n<blockquote>{_plan_cards(plans)}</blockquote>\n{LINE}\n"
         if upi:
             text += f"<blockquote>❗️ {sc('pick a plan to pay via UPI QR.')}</blockquote>\n{LINE}"
             btns = [_colored(sc(plan_label(p)), "success", callback_data=f"pm|pick|{i}")
